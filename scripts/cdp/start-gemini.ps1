@@ -12,7 +12,7 @@
 $ErrorActionPreference = 'Stop'
 
 $CHROME  = 'D:\PortableApps\_net\Chrome for Testing\chrome.exe'
-$PROFILE = 'D:\PortableApps\_net\chrome-cdp\profile'
+$PROFILE = 'D:\PortableApps\_net\CDP\chrome-cdp\profile'
 $BRIDGE  = 'D:\_work\repos\aurora\scripts\cdp\bridge.mjs'
 $CDP_PORT = 9222
 

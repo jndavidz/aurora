@@ -155,7 +155,7 @@ aurora 网关(NAS,65432) —— GEMINI_CDP_URL=http://<PC>:8799,只做 HTTP 转�
 # 1. 独立 profile 启动 Chrome for Testing(只登小号,勿与大号浏览器共用 profile)
 "D:\PortableApps\_net\Chrome for Testing\chrome.exe" \
   --remote-debugging-port=9222 \
-  --user-data-dir=D:\PortableApps\_net\chrome-cdp\profile \
+  --user-data-dir=D:\PortableApps\_net\CDP\chrome-cdp\profile \
   --disable-extensions --disable-sync --disable-background-networking \
   --disable-component-update --no-first-run --no-default-browser-check
 

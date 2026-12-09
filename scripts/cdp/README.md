@@ -16,7 +16,7 @@
 | `graceful-close.mjs` | 页面优雅关闭工具 |
 | `cdp-helper.mjs` | 零依赖 CDP over WebSocket 客户端（**多仓库权威源**，见下） |
 | `cdp-drive.mjs` | 通用抓取驱动（aurora 原版；增强版 --new-tab 在 open-xiaoai 仓库） |
-| `start-chrome-cdp.sh` | Chrome for Testing 启停（端口 9222，登录态在 `D:\PortableApps\_net\chrome-cdp\profile`） |
+| `start-chrome-cdp.sh` | Chrome for Testing 启停（端口 9222，登录态在 `D:\PortableApps\_net\CDP\chrome-cdp\profile`） |
 
 ## 抓取引导（按站点）
 

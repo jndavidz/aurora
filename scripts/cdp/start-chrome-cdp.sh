@@ -12,7 +12,7 @@ set -u
 
 PORT="${2:-9222}"
 CHROME_DIR="/mnt/d/PortableApps/_net/Chrome for Testing"
-PROFILE="/mnt/d/PortableApps/_net/chrome-cdp/profile"
+PROFILE="/mnt/d/PortableApps/_net/CDP/chrome-cdp/profile"
 
 # /mnt/d/... → D:\...  (Windows 程序参数用)
 win() { echo "$1" | sed 's|^/mnt/\([a-z]\)/|\U\1:\\|; s|/|\\|g'; }
