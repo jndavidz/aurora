@@ -7,7 +7,7 @@ services:
   app:
     image: aurora:local-toolfix        # 本地构建 tag,不用官方 ghcr 镜像
     container_name: aurora
-    restart: unless-stopped
+    restart: always
     build:                             # ← 必须有 build 段,否则 --build 被静默忽略
       context: .
       dockerfile: Dockerfile
