@@ -2,7 +2,11 @@ package official
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type ChatCompletionChunk struct {
@@ -287,11 +291,15 @@ type ResponsesCompletedEvent struct {
 }
 
 func NewResponsesResponse(text, reasoning string, inputTokens, outputTokens, reasoningTokens int, cachedTokens, cacheWriteTokens int, model string) ResponsesResponse {
+	return NewResponsesResponseWithToolCalls(text, reasoning, nil, inputTokens, outputTokens, reasoningTokens, cachedTokens, cacheWriteTokens, model)
+}
+
+func NewResponsesResponseWithToolCalls(text, reasoning string, toolCalls []ToolCall, inputTokens, outputTokens, reasoningTokens int, cachedTokens, cacheWriteTokens int, model string) ResponsesResponse {
 	if model == "" {
 		model = "auto"
 	}
 	resp := ResponsesResponse{
-		ID:               "resp_QXlha2FBbmROaXhpZUFyZUF3ZXNvbWUK",
+		ID:               "resp_" + uuid.NewString(),
 		Object:           "response",
 		CreatedAt:        time.Now().Unix(),
 		Status:           "completed",
@@ -310,15 +318,23 @@ func NewResponsesResponse(text, reasoning string, inputTokens, outputTokens, rea
 			},
 			TotalTokens: inputTokens + outputTokens,
 		},
-		Output: []ResponsesOutputItem{
-			{
-				ID:     "msg_QXlha2FBbmROaXhpZUFyZUF3ZXNvbWUK",
-				Type:   "message",
-				Status: "completed",
-				Role:   "assistant",
-				Content: []ResponsesContentPart{
-					{Type: "output_text", Text: text},
-				},
+	}
+	if len(toolCalls) > 0 {
+		resp.OutputText = ""
+		resp.Output = make([]ResponsesOutputItem, 0, len(toolCalls))
+		for i, call := range toolCalls {
+			resp.Output = append(resp.Output, responsesFunctionCallItem(i, call, true))
+		}
+		return resp
+	}
+	resp.Output = []ResponsesOutputItem{
+		{
+			ID:     "msg_QXlha2FBbmROaXhpZUFyZUF3ZXNvbWUK",
+			Type:   "message",
+			Status: "completed",
+			Role:   "assistant",
+			Content: []ResponsesContentPart{
+				{Type: "output_text", Text: text},
 			},
 		},
 	}
@@ -335,6 +351,23 @@ func NewResponsesResponse(text, reasoning string, inputTokens, outputTokens, rea
 		}, resp.Output...)
 	}
 	return resp
+}
+
+func responsesFunctionCallItem(index int, call ToolCall, completed bool) ResponsesOutputItem {
+	status := "in_progress"
+	arguments := ""
+	if completed {
+		status = "completed"
+		arguments = call.Function.Arguments
+	}
+	return ResponsesOutputItem{
+		ID:        fmt.Sprintf("fc_%d_%s", index, strings.TrimPrefix(call.ID, "call_")),
+		Type:      "function_call",
+		Status:    status,
+		CallID:    call.ID,
+		Name:      call.Function.Name,
+		Arguments: arguments,
+	}
 }
 
 func ResponsesTextDelta(text string) string {
@@ -415,6 +448,74 @@ type ResponsesReasoningItem struct {
 	Content []ResponsesContentPart `json:"content"`
 }
 
+type ResponsesFunctionCallAdded struct {
+	Type        string              `json:"type"`
+	OutputIndex int                 `json:"output_index"`
+	Item        ResponsesOutputItem `json:"item"`
+}
+
+type ResponsesFunctionCallArgumentsDelta struct {
+	Type        string `json:"type"`
+	ItemID      string `json:"item_id"`
+	OutputIndex int    `json:"output_index"`
+	Delta       string `json:"delta"`
+}
+
+type ResponsesFunctionCallArgumentsDone struct {
+	Type        string `json:"type"`
+	ItemID      string `json:"item_id"`
+	OutputIndex int    `json:"output_index"`
+	CallID      string `json:"call_id"`
+	Name        string `json:"name"`
+	Arguments   string `json:"arguments"`
+}
+
+type ResponsesFunctionCallDone struct {
+	Type        string              `json:"type"`
+	OutputIndex int                 `json:"output_index"`
+	Item        ResponsesOutputItem `json:"item"`
+}
+
+func ResponsesFunctionCallAddedEvent(outputIndex int, itemID string, call ToolCall) ResponsesFunctionCallAdded {
+	item := responsesFunctionCallItem(outputIndex, call, false)
+	item.ID = itemID
+	return ResponsesFunctionCallAdded{
+		Type:        "response.output_item.added",
+		OutputIndex: outputIndex,
+		Item:        item,
+	}
+}
+
+func ResponsesFunctionCallArgumentsDeltaEvent(outputIndex int, itemID, delta string) ResponsesFunctionCallArgumentsDelta {
+	return ResponsesFunctionCallArgumentsDelta{
+		Type:        "response.function_call_arguments.delta",
+		ItemID:      itemID,
+		OutputIndex: outputIndex,
+		Delta:       delta,
+	}
+}
+
+func ResponsesFunctionCallArgumentsDoneEvent(outputIndex int, itemID string, call ToolCall) ResponsesFunctionCallArgumentsDone {
+	return ResponsesFunctionCallArgumentsDone{
+		Type:        "response.function_call_arguments.done",
+		ItemID:      itemID,
+		OutputIndex: outputIndex,
+		CallID:      call.ID,
+		Name:        call.Function.Name,
+		Arguments:   call.Function.Arguments,
+	}
+}
+
+func ResponsesFunctionCallDoneEvent(outputIndex int, itemID string, call ToolCall) ResponsesFunctionCallDone {
+	item := responsesFunctionCallItem(outputIndex, call, true)
+	item.ID = itemID
+	return ResponsesFunctionCallDone{
+		Type:        "response.output_item.done",
+		OutputIndex: outputIndex,
+		Item:        item,
+	}
+}
+
 // ResponsesReasoningDeltaEvent 流式思维链事件。
 type ResponsesReasoningDeltaEvent struct {
 	Type         string `json:"type"` // "response.reasoning_text.delta"
@@ -438,19 +539,6 @@ type ResponsesFunctionCallDeltaEvent struct {
 }
 
 func (e ResponsesFunctionCallDeltaEvent) String() string {
-	b, _ := json.Marshal(e)
-	return string(b)
-}
-
-// ResponsesFunctionCallDoneEvent 流式工具调用参数收尾事件。
-type ResponsesFunctionCallDoneEvent struct {
-	Type        string `json:"type"` // "response.function_call_arguments.done"
-	ItemID      string `json:"item_id"`
-	OutputIndex int    `json:"output_index"`
-	Arguments   string `json:"arguments"`
-}
-
-func (e ResponsesFunctionCallDoneEvent) String() string {
 	b, _ := json.Marshal(e)
 	return string(b)
 }
