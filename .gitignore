@@ -26,10 +26,11 @@ _scratch/
 *.py
 *.json
 *.exe
-# docs 顶层 md 自 2026-09-08 入库(双机同步);archive 归档维持排除
+# docs 顶层 md 自 2026-09-08 入库(双机同步);archive 归档自 2026-12-13 起同样入库(L4 历史,只增不改)
 !docs/
 !docs/*.md
-docs/archive/
+!docs/archive/
+!docs/archive/*.md
 *.js
 .superpowers/
 *.html
