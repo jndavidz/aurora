@@ -13,7 +13,7 @@
 | **2. Edge**(强风控/登录态) | 系统自带 Microsoft Edge 157:`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`;日常 profile `%LOCALAPPDATA%\Microsoft\Edge\User Data`,经 junction `D:\PortableApps\_net\CDP\edge-userdata` 以非默认路径启动 | 9222(与通道 1 共用,二选一) | 强风控+需登录态站点;复用用户真实日常登录态 | 开始菜单固定项已带 `--remote-debugging-port=9222 --user-data-dir="D:\PortableApps\_net\CDP\edge-userdata"`;备用 `D:\PortableApps\_net\CDP\start-edge-daily-cdp.bat` |
 | **3. NUC 桥用 Chrome** | nuc-hifi(10.10.10.3)上的 Chrome | 9222(NUC 本地) | aurora-bridge 的常驻执行浏览器;禁 GPU 软渲染+CPU 绑核 | `chrome-cdp.service`(配置权威:`scripts/nuc/`,改前先改仓库再 scp 同步) |
 
-通道 1/2 的抓取**统一在 Windows 侧跑**(`D:\PortableApps\_sys\node\node.exe`):WSL NAT 下 `127.0.0.1` 不可达 Windows 回环端口(Chrome 强制绑回环)。通道 3 在 NUC 上跑,由 bridge.mjs 常驻。
+通道 1/2 的抓取**统一在 Windows 侧跑**(`D:\PortableApps\_tools\node-v26.14.0-win-x64\node.exe`):WSL NAT 下 `127.0.0.1` 不可达 Windows 回环端口(Chrome 强制绑回环)。通道 3 在 NUC 上跑,由 bridge.mjs 常驻。
 
 操作 Edge(通道 2,用户日常在用)纪律:①操作用户在用的浏览器前先告知影响 ②一律优先 `--new-tab`(不顶掉用户正在看的页面) ③9222 不通时,先完全退出 Edge,再从固定项/脚本带参数重开(已运行的实例不会补开调试端口)。
 
