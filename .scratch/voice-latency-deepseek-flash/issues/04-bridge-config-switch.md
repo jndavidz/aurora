@@ -1,5 +1,7 @@
 # 04 — bridge 生产配置切到 aurora + 流式（远程）
 
+**Status:** done（2026-10-26）
+
 **What to build:** 修改 NAS 上挂载进 bridge 容器的生产配置，把 openai 段从 DeepSeek 官方 API 切到 aurora 网关并启用流式；bridge 代码零改动。
 
 **前置授权：** 远程状态变更，需用户单独批准。执行前先做只读审计并记录：`tts_provider`、工具注册表状态、当前 `max_tokens`/`history_max_messages`/`session_header`。
@@ -23,7 +25,6 @@
 
 **回退：** 恢复备份 + 重启容器（= 回官方 API 三项 base_url/model/stream，其余参数可保留）。
 
-**Status:** done（2026-10-26）
 - 生效配置两层都已改：`config.py` + `data/runtime-overrides.json`（面板覆盖优先；原先存着 `deepseek-v4-flash` + 旧 base_url + 旧密钥）。
 - 备份：`config.py.bak-voice-20261026141952`、`runtime-overrides.json.bak-voice-20261026142051`、长度收紧前 `config.py.bak-voice-len-20261026162714`。
 - 真机 4 轮验证：bridge 日志 `llm_requests=1`、`tool_rounds=0`；aurora 侧 4 次 POST 全 200，`base_url`/`model` 生效。

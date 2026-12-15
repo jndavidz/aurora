@@ -1,5 +1,7 @@
 # 05 — Handler 接线：B 优先、A 兜底（A 仅 `/v1/chat/completions`）
 
+**Status:** done（`954c59d` → 并入 `3717115`；T07 修订见 `07` 票）
+
 **Type:** task
 
 **What to build:** 在 `internal/handler/chat_handler.go` 两个入口插入分派，并补路由单测。**本 ticket 独占 `chat_handler.go`**。
@@ -57,7 +59,6 @@ p.ChatCompletions(c, &original_request)
 
 **验收：** `go build ./... && go test ./internal/handler/...` 绿；`git diff chat_handler.go` 只有新增分派块与注释，既有 ChatGPT 路径零改动。
 
-**Status:** done（`954c59d` → 并入 `3717115`；T07 修订见 `07` 票）
 
 **Blocked by:** 03, 04
 

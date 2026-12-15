@@ -1,5 +1,7 @@
 # 07 — Review 修复（P1×4 + P2×9）
 
+**Status:** done（`abe4bf6` → 并入 `a5ef4ab`；追加修正 `39b4c38`）
+
 **Type:** task
 
 **What to build:** 按代码审查结论修 `feat/provider-tool-calling` 上的问题。基线：`a8b8b7c`（T06 已并入）。**不改 `internal/toolcall`**。
@@ -68,7 +70,6 @@ B 分派只看 `native != nil && native.Handles(model)`，`ProviderBreaker.Tripp
 - 新增/修改用例覆盖 7.1–7.13 的每一条（缺一不可）。
 - commit 中文，形如 `fix(provider-tool): review 修复——工具轮守卫/去参数推断/熔断/文本保留 + P2 项`。
 
-**Status:** done（`abe4bf6` → 并入 `a5ef4ab`；追加修正 `39b4c38`）
 **Blocked by:** 06
 
 ## Comments

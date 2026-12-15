@@ -1,6 +1,7 @@
 # 04 — 方案 B：`openai-native` 原生透传 provider
 
 **Type:** task
+**Status:** done（`04349e3` → 并入 `fd3ef4f`；T07 修订见 `07` 票）
 
 **What to build:** 新建 `internal/provider/openai_native.go` + 单测；`internal/provider/provider.go` 加「原生 provider 槽位」；`internal/handler/router.go` 按配置登记槽位。**不改 `chat_handler.go`**（接线在 ticket 05）。
 
@@ -59,7 +60,6 @@ if cfg.NativeToolsBase != "" && cfg.NativeToolsKey != "" {
 
 **验收：** `go build ./... && go test ./internal/provider/... ./internal/handler/...` 绿；无真实网络。
 
-**Status:** done（`04349e3` → 并入 `fd3ef4f`；T07 修订见 `07` 票）
 
 **Blocked by:** 01
 

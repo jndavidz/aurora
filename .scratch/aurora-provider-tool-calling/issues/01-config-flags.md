@@ -1,6 +1,7 @@
 # 01 — 配置开关：PROVIDER_TOOL_* 与 NATIVE_TOOLS_*
 
 **Type:** task
+**Status:** done（`a80bcba` → 并入 `581ed8e`）
 
 **What to build:** 在 `internal/config/config.go` 里加两组开关（结构体字段 + `Load()` 读取），供方案 A（工具模拟）与方案 B（原生透传）使用。**只改这一个文件**，不要碰 handler/provider。
 
@@ -29,7 +30,6 @@ NativeToolsModelMap []string // NATIVE_TOOLS_MODEL_MAP，逗号分隔，每项 "
 - 新增 `internal/config/config_test.go`（若无则新建）表驱动覆盖：默认值、`PROVIDER_TOOL_RETRIES=0`、`=abc` 回落默认、CSV 空白裁剪。环境变量用 `t.Setenv`。
 - `go test ./internal/config/...` 绿。
 
-**Status:** done（`a80bcba` → 并入 `581ed8e`）
 
 **Blocked by:** None
 

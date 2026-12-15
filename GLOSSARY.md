@@ -35,7 +35,7 @@ _Avoid_: 合并消息
 _Avoid_: 会话池（与 handler 层 SessionManager 混淆）、多轮记忆
 
 **token 池**:
-各 provider 的凭证文件集合（`*_tokens.txt` / `*_accounts.json`，见 `docs/ARCHITECTURE.md` §7.1）；**token 池文件非空**是该 provider 注册的前置条件（`router.go`）。
+各 provider 的凭证文件集合（`*_tokens.txt` / `*_accounts.json`，见 `docs/ARCHITECTURE.md`「Token 来源」节）；**token 池文件非空**是该 provider 注册的前置条件（`router.go`）。
 _Avoid_: 凭证库
 
 **Capability（能力标注）**:

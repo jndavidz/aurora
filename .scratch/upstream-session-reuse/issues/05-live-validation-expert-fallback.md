@@ -1,5 +1,7 @@
 # 05 — live 验证 + expert 回退开关
 
+**Status:** done
+
 **What to build:** 真实上游的单次手工验证与 expert 档回退开关。
 
 测试纪律：live 测试 = 消耗真实账号的真人化操作，单发、间隔 ≥2s，单条验证即止，不复跑不重放；由 `DS_TEST_TOKEN` 等环境变量守卫，缺省自动跳过。
@@ -40,7 +42,6 @@
 
 **live 测试落点**：`internal/provider/deepseek_resume_live_test.go`（`DS_TEST_TOKEN` 守卫，缺省 `SKIP`；两轮间隔 3s 对齐真人节奏；`t.Errorf` 而非 `Fatal`，便于单次运行拿到两档全部观察值）。
 
-**Status:** done
 
 - [x] quick 模式 live 续轮一条：`parent_message_id` 生效、响应正常、延迟较首轮明显下降
 - [x] expert 模式 live 续轮一条：thinking 语义符合预期

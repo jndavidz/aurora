@@ -1,0 +1,29 @@
+name: docs-lint
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  doc-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # 检查器真源在 dual-pc-infra（单源；本仓只留薄壳 scripts/run-doc-checks.sh）
+      - uses: actions/checkout@v4
+        with:
+          repository: jndavidz/dual-pc-infra
+          path: .dual-pc-infra
+          ref: 16a5a0918342508662ba8ed557e4cc6fbbc6f1fc
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 检查器自测（判据漂移即失败）
+        run: python3 -m unittest discover -s .dual-pc-infra/check/doc-checks/tests -t .dual-pc-infra/check/doc-checks
+      - name: 文档索引 / 指针 / 计数 / 跨篇节号
+        run: python3 .dual-pc-infra/check/doc-checks/check_docs_index.py --repo .
+      - name: .scratch 任务层 schema
+        run: python3 .dual-pc-infra/check/doc-checks/check_scratch_schema.py --repo .
+      - name: 仓级卫生（备份件 / 副本 / 目录白名单 / 凭据 / secrets）
+        run: python3 .dual-pc-infra/check/doc-checks/check_repo_hygiene.py --repo .

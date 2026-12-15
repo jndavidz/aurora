@@ -1,16 +1,11 @@
 # aurora docs/ 文档索引
 
-> **分级**：L2 索引（本仓 `docs/` 唯一入口）｜**更新**：2026-12-13
+> **分级**：L2 索引（本仓 `docs/` 唯一入口）｜**状态**：现行｜**更新**：2026-12-15
 > 分级口径见 `dev: docs/doc-discipline.md`（全局主本）。**新增 / 改名 / 迁移文档 → 同批更新本索引与仓根 `AGENTS.md`**；无 pointer 触达 = 不存在。
 > 条目 = 一句话定位（≤60 字）+ 状态；细节回正文读。
-> **上游文档不改**：`docs/superpowers/` 下 1 篇为上游原文（常拉取）；本地对上游根级文档的改动登记在 `docs/adr/0001-upstream-doc-fork-divergence.md`。
+> **上游文档不改**：`docs/superpowers/` 下为上游原文（常拉取）；本地对上游根级文档的改动登记在 `docs/adr/0001-upstream-doc-fork-divergence.md`。
 
-**取数与计数**（VERIFIED 2026-12-13）：
-
-```bash
-find docs -name '*.md' | wc -l                                   # 35 = 本索引 1 + 自研 33 + 上游 1
-git -c core.quotepath=false ls-tree -r --name-only upstream/main -- docs/   # 上游仅 1 篇
-```
+> 计数用 `python3 /mnt/d/_work/repos/dual-pc-infra/check/doc-checks/check_docs_index.py --repo . --counts`（不手写）。
 
 ## 1. 现行（自研）
 
@@ -72,7 +67,7 @@ git -c core.quotepath=false ls-tree -r --name-only upstream/main -- docs/   # �
 | [archive/CHATPAGE_FIX.md](archive/CHATPAGE_FIX.md) | aurora-chat.html 回答被截断修复 | L4 历史 · 单点修复记录 |
 | [archive/WORKLOG_2026-08-31.md](archive/WORKLOG_2026-08-31.md) | 2026-08-31 全天工作总结（会话衔接用） | L4 历史 · **会话交接件，勿据其判断现状** |
 
-> `docs/archive/` 自 2026-12-13 起入库（此前被 `.gitignore` 排除）；7 篇均为 L4 历史。
+> `docs/archive/` 自 2026-12-13 起入库（此前被 `.gitignore` 排除）；均为 L4 历史。
 
 ## 3. 上游（勿动 · 常拉取）
 

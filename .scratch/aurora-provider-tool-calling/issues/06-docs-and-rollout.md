@@ -1,5 +1,7 @@
 # 06 — 文档与回退说明
 
+**Status:** done（`83a0737` → 并入 `a8b8b7c`）
+
 **Type:** task
 
 **What to build:** 让运维与后续会话能从文档里还原「这个功能怎么开、怎么关、边界在哪」。
@@ -31,7 +33,6 @@
 
 **验收：** 两处文档改完，`git status` 显示只有 `docs/ARCHITECTURE.md` 属于本仓改动。
 
-**Status:** done（`83a0737` → 并入 `a8b8b7c`）
 
 **Blocked by:** 05
 

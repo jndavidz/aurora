@@ -1,6 +1,7 @@
 # 02 — Provider 侧接缝：TextCollector + CollectText + 工具历史翻译
 
 **Type:** task
+**Status:** done（`b423056` → 并入 `c8f06d3`）
 
 **What to build:** 让 provider 能以「非流式、取回全文」的方式跑一轮，并让 DeepSeek 的请求翻译层认识 `role=tool` / `assistant.tool_calls` 历史。**不改 `internal/toolcall`，不改 handler。**
 
@@ -54,7 +55,6 @@ type TextCollector interface {
 - `go build ./... && go test ./internal/provider/...` 绿；不触真实网络。
 - `git diff --stat` 证明 `internal/toolcall` 零改动。
 
-**Status:** done（`b423056` → 并入 `c8f06d3`）
 
 **Blocked by:** None
 

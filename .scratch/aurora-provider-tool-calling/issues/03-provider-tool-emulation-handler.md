@@ -1,6 +1,7 @@
 # 03 — 方案 A 核心：`handleProviderToolCalling`（注入 → 收集 → 解析 → 封装 → 重试降级）
 
 **Type:** task
+**Status:** done（`dae400d` → 并入 `3452777`；T07 修订见 `07` 票）
 
 **What to build:** 新建 `internal/handler/provider_tools.go` + `internal/handler/provider_tools_test.go`。这是方案 A 的全部逻辑，**不接管线路由**（接线是 ticket 05）。
 
@@ -58,7 +59,6 @@ func (h *ChatHandler) handleProviderToolCalling(c *gin.Context, req *official.AP
 
 **验收：** `go build ./... && go test ./internal/handler/... ./internal/toolcall/...` 绿；`git diff --stat` 显示 `internal/toolcall` 零改动。
 
-**Status:** done（`dae400d` → 并入 `3452777`；T07 修订见 `07` 票）
 
 **Blocked by:** 01, 02
 
