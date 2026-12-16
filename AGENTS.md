@@ -48,8 +48,3 @@ Aurora 是「网页端 → OpenAI 兼容 API」网关（Go）：对外暴露 `/v
 - Chrome for Testing 启停：`bash scripts/cdp/start-chrome-cdp.sh {start|stop|status}`；通用抓取：`node scripts/cdp/cdp-drive.mjs <url> [--out f.txt]`。
 - 抓取统一在 **Windows 侧**跑（`node.exe` 路径随机器而异，换机先 `where node` / 查 `dev: docs/dual-pc/win11-ltsc2024安装与设置.md`）：WSL NAT 下 `127.0.0.1` 不可达 Windows 回环端口。
 - 关闭浏览器走优雅路径（graceful-close），强杀会损坏 profile 登录态。
-
-## 8. Agent skills
-
-- Issue tracker：`.scratch/<feature>/`，规则见 `docs/agents/issue-tracker.md`。
-- Domain docs：`GLOSSARY.md` + `docs/adr/`，规则见 `docs/agents/domain.md`。

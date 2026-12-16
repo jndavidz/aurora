@@ -52,8 +52,6 @@
 | 文档 | 定位 | 状态 |
 |---|---|---|
 | [adr/0001-upstream-doc-fork-divergence.md](adr/0001-upstream-doc-fork-divergence.md) | 上游文档 fork 分歧登记（`API.md` · `README.md`） | L1 权威 · 每次同步后重跑差异表 |
-| [agents/issue-tracker.md](agents/issue-tracker.md) | `.scratch/<feature>/` 任务卡规则 | L0 元文档 · 现行 |
-| [agents/domain.md](agents/domain.md) | 领域文档规则（`GLOSSARY.md` + `docs/adr/`） | L0 元文档 · 现行 |
 
 ## 2. archive（历史 · 只增不改 · 不得据其判断现状）
 
