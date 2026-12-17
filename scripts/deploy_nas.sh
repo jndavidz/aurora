@@ -29,8 +29,8 @@ export DOCKER_CONFIG=${DOCKER_CONFIG:-/tmp/aurora-docker-cfg}
 REPO=$(git rev-parse --show-toplevel)
 cd "$REPO"
 
-echo "==> 0/6 preflight（强制：compose 漂移 + token 检查，仓库为唯一权威）"
-bash "$REPO/scripts/preflight.sh" || { echo "✗ preflight 未通过，禁止构建/部署"; exit 1; }
+echo "==> 0/6 preflight（强制：compose 漂移 + token 检查；镜像新鲜度在部署后复检）"
+PREFLIGHT_SKIP_IMAGE=1 bash "$REPO/scripts/preflight.sh" || { echo "✗ preflight 未通过，禁止构建/部署"; exit 1; }
 
 SSH="ssh -o BatchMode=yes $NAS_HOST"
 
@@ -120,3 +120,6 @@ case "$RESP" in
     exit 1
     ;;
 esac
+
+echo "==> 6/6 复检 preflight（镜像新鲜度 vs 仓库 HEAD）"
+bash "$REPO/scripts/preflight.sh"
