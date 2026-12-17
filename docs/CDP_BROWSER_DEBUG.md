@@ -28,7 +28,7 @@
 > `%APPDATA%\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar` / 开始菜单)
 > **语音输入场景**：本通道（9223）已实测可用于 `Input.insertText` 中文注入 pi-web 输入框；
 > 但**麦克风权限 CDP 改不了**（`Browser.setPermission`/`grantPermissions` 均无效）。
-> 详见 [语音输入落地实录](D:\_work\dev\docs\env\voice-input-deployment-log.md) §2.3–2.4。
+> 详见 [语音输入落地实录](D:\_work\dev\docs\env\history\voice-input-deployment-log.md) §2.3–2.4。
 >
 > 已重新追加调试参数。**改快捷方式只对后续启动生效**——已运行的实例不带端口,需退出
 > 重开才恢复 CDP。备用:`D:\PortableApps\_sys\start-tabbit-debug.bat`(带端口启动)。

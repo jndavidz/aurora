@@ -72,3 +72,7 @@
 | 文档 | 定位 | 状态 |
 |---|---|---|
 | [superpowers/plans/2026-07-15-sse-parser-new-format-audit.md](superpowers/plans/2026-07-15-sse-parser-new-format-audit.md) | 上游 SSE 新格式解析差距审计 | 上游原文 · 状态「已确认，暂不修复」 |
+
+## 术语表
+
+- [GLOSSARY.md](../GLOSSARY.md) — 仓库术语与领域词汇表
