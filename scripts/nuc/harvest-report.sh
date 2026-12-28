@@ -3,7 +3,7 @@
 #
 # 汇总当天 token-harvester(6 站凭证提取)+ minimax-checkin(签到)的结果,
 # 输出一行摘要 + 明细到本服务 journal(可 ssh journalctl -u harvest-report 查)。
-# 由 harvest-report.timer 每日 09:45 触发(checkin 09:00+rand30 之后)。
+# 2026-12-28 起旧 timer 停用，由 wb-nuc-daily.service 串行调用（wb-daily 08:10 经 jobd 触发）。
 #
 # 用法: harvest-report.sh [YYYY-MM-DD]   (默认今天)
 # 权威副本: scripts/nuc/(改先改仓库再同步)

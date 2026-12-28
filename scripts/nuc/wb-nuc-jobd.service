@@ -1,0 +1,24 @@
+[Unit]
+Description=WB NUC fixed daily-job HTTP endpoint (token + NAS source allowlist)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cdpbridge
+Group=cdpbridge
+WorkingDirectory=/opt/wb-nuc-daily
+EnvironmentFile=/etc/wb-nuc-jobd.env
+ExecStart=/usr/bin/node /opt/wb-nuc-daily/wb-nuc-jobd.mjs
+Restart=on-failure
+RestartSec=3
+Nice=+10
+CPUQuota=10%
+MemoryMax=128M
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

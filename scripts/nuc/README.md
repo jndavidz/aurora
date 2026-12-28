@@ -12,17 +12,22 @@ NUC(nuc-hifi,10.10.10.3)上所有 systemd 单元与运维脚本的**权威副本
 | `vnc-session.sh` | `/usr/local/bin/vnc-session.sh` | vnc.service 的 ExecStart 脚本 |
 | `chrome-cdp.service` | `/etc/systemd/system/chrome-cdp.service` | 桥用 Chrome;含 `--disable-gpu --num-raster-threads=4 --disable-gpu-compositing --disable-dev-shm-usage`(禁 SwiftShader 软件渲染)+ CPUAffinity=1,3 + MemoryMax=2G |
 | `aurora-bridge.service` | `/etc/systemd/system/aurora-bridge.service` | 桥常驻;BRIDGE_HOST=0.0.0.0 / IDLE_TIMEOUT_MIN=0 |
-| `credential-keeper.service` | `/etc/systemd/system/credential-keeper.service` | D4 凭证探测(oneshot;SuccessExitStatus=1) |
-| `credential-keeper.timer` | `/etc/systemd/system/credential-keeper.timer` | 每日 08:10+rand1min（NUC 唤醒后成簇执行，压缩开机时长） |
+| `credential-keeper.service` | `/etc/systemd/system/credential-keeper.service` | D4 凭证探测(oneshot;SuccessExitStatus=1)；现由 `wb-nuc-daily.sh` 串行 `systemctl start` |
+| `credential-keeper.timer` | `/etc/systemd/system/credential-keeper.timer` | **已停用（disable --now）**；2026-12-28 起因 wb-daily 08:10 统一调度，保留文件作回滚，禁止重新 enable |
 | `token-harvester.mjs` | `/opt/credential-keeper/token-harvester.mjs` | **G1 统一凭证提取器(2026-09-05)**:CDP 从本机 Chrome 读各站 localStorage/cookie,md5 幂等推 NAS 部署区;站点 deepseek/minimax/mimo/qianwen/grok/chatgpt（豆包冻结/GLM·Kimi 自愈）;凭证不入日志 |
-| `token-harvester.service` | `/etc/systemd/system/token-harvester.service` | 提取器 oneshot |
-| `token-harvester.timer` | `/etc/systemd/system/token-harvester.timer` | 每日 08:11+rand1min（成簇执行，Persistent 补跑） |
+| `token-harvester.service` | `/etc/systemd/system/token-harvester.service` | 提取器 oneshot；现由 `wb-nuc-daily.sh` 串行 `systemctl start` |
+| `token-harvester.timer` | `/etc/systemd/system/token-harvester.timer` | **已停用（disable --now）**；保留作回滚，禁止重新 enable |
 | `minimax-checkin.mjs` | `/opt/credential-keeper/minimax-checkin.mjs` | MiniMax 每日签到(纯 Node API,签名体系同对话;token 读 harvester state) |
-| `minimax-checkin.service` | `/etc/systemd/system/minimax-checkin.service` | 签到 oneshot |
-| `minimax-checkin.timer` | `/etc/systemd/system/minimax-checkin.timer` | 每日 08:13+rand1min（harvester 之后，用当日新票） |
+| `minimax-checkin.service` | `/etc/systemd/system/minimax-checkin.service` | 签到 oneshot；现由 `wb-nuc-daily.sh` 串行 `systemctl start` |
+| `minimax-checkin.timer` | `/etc/systemd/system/minimax-checkin.timer` | **已停用（disable --now）**；保留作回滚，禁止重新 enable |
 | `harvest-report.sh` | `/usr/local/bin/harvest-report.sh` | 每日凭证任务汇总:读当天 journal 汇总 harvester(推送/幂等/失败)+ checkin 积分,输出一行摘要+明细;有缺口 exit 1 |
-| `harvest-report.service` | `/etc/systemd/system/harvest-report.service` | 汇总 oneshot |
-| `harvest-report.timer` | `/etc/systemd/system/harvest-report.timer` | 每日 08:15+rand1min（checkin 之后） |
+| `harvest-report.service` | `/etc/systemd/system/harvest-report.service` | 汇总 oneshot；现由 `wb-nuc-daily.sh` 串行 `systemctl start` |
+| `harvest-report.timer` | `/etc/systemd/system/harvest-report.timer` | **已停用（disable --now）**；保留作回滚，禁止重新 enable |
+| `wb-nuc-jobd.mjs` | `/opt/wb-nuc-daily/wb-nuc-jobd.mjs` | 固定任务 HTTP 接口（零依赖 Node；仅 NAS `10.10.10.2` + Bearer token；只能 `systemctl start wb-nuc-daily.service`） |
+| `wb-nuc-jobd.service` | `/etc/systemd/system/wb-nuc-jobd.service` | 常驻接口服务；`/etc/wb-nuc-jobd.env`（600）不入库，token 权威在 `api-secrets/nas/wb-daily/nuc_job.token`；监听 `10.10.10.3:8798` |
+| `sudoers.wb-nuc-jobd` | `/etc/sudoers.d/wb-nuc-jobd` | `cdpbridge` 仅允许 `NOPASSWD: /usr/bin/systemctl start wb-nuc-daily.service`（440 root:root） |
+| `wb-nuc-daily.service` | `/etc/systemd/system/wb-nuc-daily.service` | 唯一日常批量入口（oneshot，无 timer）；串行 aurora 四项 + 豆包多账号 CDP；不 enable |
+| `wb-nuc-daily.sh` | `/usr/local/bin/wb-nuc-daily.sh` | 串行包装脚本；拉取豆包 Cookie 临时副本（700，退出清理）、调用 `/opt/wb-nuc-daily/doubao_checkin.mjs`、写 `/var/lib/wb-nuc-daily/last_run.json` |
 | `audio-aware-ml.sh` | `/usr/local/bin/audio-aware-ml.sh` | 播放感知的 ML cpuset 降级(10s 轮询) |
 | `pin-audio-irq.sh` | `/usr/local/bin/pin-audio-irq.sh` | 音频 IRQ 绑核(oneshot,动态找 IRQ 号) |
 | `squeezelite-affinity.conf` | `/etc/systemd/system/squeezelite.service.d/affinity.conf` | squeezelite CPUAffinity=0 + Nice=-10 |
@@ -44,7 +49,18 @@ ssh root@10.10.10.3 'systemctl daemon-reload'
 ## 同步状态基线(2026-09-05)
 
 以上文件均从 NUC 实拉入库或本次新建已同步部署(harvester 三件套已上线并注册 timer);
-后续任何 NUC systemd/脚本改动**先改本目录**。
+**2026-12-28 起 NUC 不再保留日常 timer**：上述四个 `.timer` 已 `disable --now`（文件保留作回滚），
+日常由 NAS wb-daily 08:10 调度 → HA 唤醒 → HTTP 调 `wb-nuc-jobd` → `wb-nuc-daily.service` 串行执行四项任务 +
+豆包多账号 CDP（脚本源在 `wb-daily-ci/doubao/nuc_checkin.mjs`，部署 `/opt/wb-nuc-daily/doubao_checkin.mjs`）。
+后续任何 NUC systemd/脚本改动**先改本目录**（豆包 CDP 业务脚本先改 wb-daily-ci 再同步部署）。
+
+部署核对（2026-12-28 实测）：
+- `/opt/wb-nuc-daily/{wb-nuc-jobd.mjs,doubao_checkin.mjs,cdp-helper.mjs}` 755
+- `/usr/local/bin/wb-nuc-daily.sh` 755
+- `/etc/wb-nuc-jobd.env` 600 root:root（不入库；token 权威 `api-secrets/nas/wb-daily/nuc_job.token`）
+- `/etc/sudoers.d/wb-nuc-jobd` 440 root:root，`visudo -cf` 通过
+- `wb-nuc-jobd.service` enabled/active；`wb-nuc-daily.service` static，不 enable；监听 `10.10.10.3:8798`
+- 结果文件 `/var/lib/wb-nuc-daily/last_run.json` 644；状态 `/var/lib/wb-nuc-daily/state/` 700；截图 `shots/` 700
 
 ## NUC 文档与脚本全图(2026-08-31 起,防两仓散乱)
 

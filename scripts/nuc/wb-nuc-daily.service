@@ -1,0 +1,11 @@
+[Unit]
+Description=WB daily batch (aurora credential tasks + Doubao multi-account CDP)
+After=network-online.target chrome-cdp.service
+Wants=network-online.target chrome-cdp.service
+# 仅按需由 wb-nuc-jobd 触发；不安装/启用 timer。
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+KillMode=control-group
+ExecStart=/usr/local/bin/wb-nuc-daily.sh

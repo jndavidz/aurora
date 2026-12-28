@@ -1,0 +1,2 @@
+# Allow wb-nuc-jobd (cdpbridge) to start ONLY the fixed daily job unit.
+cdpbridge ALL=(root) NOPASSWD: /usr/bin/systemctl start wb-nuc-daily.service
