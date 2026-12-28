@@ -50,13 +50,14 @@ function commonQuery() {
 async function api(method, apiPath, bodyObj) {
   const body = bodyObj ? JSON.stringify(bodyObj) : "";
   const ts = Math.floor(Date.now() / 1000);
-  const url = "https://agent.minimaxi.com" + apiPath + "?" + commonQuery();
+  const BASE = "https://agent.minimax.cn";
+  const url = BASE + apiPath + "?" + commonQuery();
   const r = await fetch(url, {
     method,
     headers: {
       "Content-Type": "application/json", token,
       "x-timestamp": String(ts), "x-signature": sign(ts, body),
-      Origin: "https://agent.minimaxi.com", Referer: "https://agent.minimaxi.com/",
+      Origin: BASE, Referer: BASE + "/",
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
     },
     ...(method === "GET" ? {} : { body }),

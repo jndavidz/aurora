@@ -11,7 +11,8 @@ set -uo pipefail
 
 DAY="${1:-$(date +%F)}"
 
-h=$(journalctl -u token-harvester.service --since "$DAY 00:00" --until "$DAY 23:59:59" --no-pager 2>/dev/null | grep '\[harvest\]')
+# 只看当天最后一次 harvester 运行（start 之后到 done），避免同日重跑成功后仍被早先失败判缺口
+h=$(journalctl -u token-harvester.service --since "$DAY 00:00" --until "$DAY 23:59:59" --no-pager 2>/dev/null | grep '\[harvest\]' | awk '/ start$/{buf=""} {buf=buf $0 "\n"} END{printf "%s", buf}')
 c=$(journalctl -u minimax-checkin.service --since "$DAY 00:00" --until "$DAY 23:59:59" --no-pager 2>/dev/null | grep '\[checkin\]')
 
 pushes=$(printf '%s\n' "$h" | grep -c 'OK len')

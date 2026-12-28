@@ -1,8 +1,10 @@
-// Package mimoweb 实现 aistudio.xiaomimimo.com 网页接口逆向客户端(直连)。
+// Package mimoweb 实现 MiMo 网页接口逆向客户端(直连)。
+// 2026-12-28 官网从 aistudio.xiaomimimo.com 迁到 mimo.mi.com/studio/，
+// Cookie 名改为 mimo-mi-st_ph/serviceToken/slh；客户端兼容旧 Cookie 名。
 //
 // 协议要点(2026-08-14 CDP 抓包 + 页内 fetch/直连实测):
-//   - 认证:登录态 cookie `xiaomichatbot_ph`,以 URL 查询参数形式附加在
-//     每个 /open-apis/ 请求上(值需 urlencode)。
+//   - 认证:登录态 cookie `mimo-mi-st_ph`(兼容旧 `xiaomichatbot_ph`),以 URL
+//     查询参数 `mimo-mi-st_ph` 形式附加在每个 /open-apis/ 请求上(值需 urlencode)。
 //   - Chat:POST /open-apis/bot/chat,body 含 modelConfig.model 指定模型,
 //     响应为 SSE:event=dialogId(对话 id)、event=message(data:{"type":"text",
 //     "content":...}) 为正文增量、event=usage(用量)、event=finish([DONE])。
@@ -40,8 +42,9 @@ import (
 )
 
 const (
-	DefaultBase = "https://aistudio.xiaomimimo.com"
-	webUA       = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36"
+	DefaultBase = "https://mimo.mi.com/studio"
+	webOrigin   = "https://mimo.mi.com"
+	webUA       = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
 )
 
 // Client 是 mimo 客户端,持有 ph token 池。
@@ -53,7 +56,8 @@ type Client struct {
 }
 
 // NewClient 构造客户端。tokens 每行一个完整 Cookie 串
-// (形如 'xiaomichatbot_ph="..."; xiaomichatbot_serviceToken="..."; userId=...')。
+// (新站形如 'mimo-mi-st_ph=...; mimo-mi-st_serviceToken=...; userId=...',
+// 兼容旧站 'xiaomichatbot_ph="..."; ...; userId=...')。
 func NewClient(tokens []string) *Client {
 	return &Client{tokens: tokens, base: DefaultBase, tls: factory.NewWebClient(factory.Profile{Mode: factory.ModeTLSFaked})}
 }
@@ -71,23 +75,27 @@ func (c *Client) NextToken() string {
 	return t
 }
 
-// phFromCookie 从 cookie 串提取 xiaomichatbot_ph 值(去掉可能的外层引号)。
+// phFromCookie 从 cookie 串提取 ph 值(新站 mimo-mi-st_ph,兼容旧站
+// xiaomichatbot_ph;去掉可能的外层引号)。
 func phFromCookie(cookie string) string {
-	i := strings.Index(cookie, "xiaomichatbot_ph=")
-	if i < 0 {
-		return ""
+	for _, key := range []string{"mimo-mi-st_ph=", "xiaomichatbot_ph="} {
+		i := strings.Index(cookie, key)
+		if i < 0 {
+			continue
+		}
+		rest := cookie[i+len(key):]
+		rest = strings.TrimPrefix(rest, `"`)
+		if j := strings.IndexAny(rest, `";`); j >= 0 {
+			rest = rest[:j]
+		}
+		return rest
 	}
-	rest := cookie[i+len("xiaomichatbot_ph="):]
-	rest = strings.TrimPrefix(rest, `"`)
-	if j := strings.IndexAny(rest, `";`); j >= 0 {
-		rest = rest[:j]
-	}
-	return rest
+	return ""
 }
 
 // apiURL 构造带认证参数的 API URL。
 func (c *Client) apiURL(cookie, path string) string {
-	return c.base + path + "?xiaomichatbot_ph=" + url.QueryEscape(phFromCookie(cookie))
+	return c.base + path + "?mimo-mi-st_ph=" + url.QueryEscape(phFromCookie(cookie))
 }
 
 // authHeaders 返回带 Cookie 的基础请求头。
@@ -95,7 +103,7 @@ func authHeaders(cookie string) httpclient.AuroraHeaders {
 	return httpclient.AuroraHeaders{
 		"Content-Type": "application/json",
 		"User-Agent":   webUA,
-		"Origin":       DefaultBase,
+		"Origin":       webOrigin,
 		"Referer":      DefaultBase + "/",
 		"Cookie":       cookie,
 	}
@@ -138,7 +146,9 @@ func (c *Client) Complete(token string, req CompletionRequest, onDelta func(Delt
 		"multiMedias": []any{},
 	}
 	bodyBytes, _ := json.Marshal(bodyObj)
-	u := c.apiURL(token, "/open-apis/bot/chat")
+	// 2026-12-28 新站 v3 协议：/open-apis/react/chat（旧 bot/chat 会返回
+	// “平台升级啦，请刷新页面”错误帧）。
+	u := c.apiURL(token, "/open-apis/react/chat")
 	h := authHeaders(token)
 	resp, err := c.tls.Request(httpclient.POST, u, h, nil, bytes.NewReader(bodyBytes))
 	if err != nil {
@@ -152,10 +162,11 @@ func (c *Client) Complete(token string, req CompletionRequest, onDelta func(Delt
 		return res
 	}
 
-	// SSE 解析:event: message + data:{"type":"text","content":...}
-	// <think>...</think> 思考段剔除;event:finish(data:[DONE])为流结束。
-	// 清洗:独立 "webSearch" 帧跳过;citation 标记(跨帧分片,如 "(citation:5" + ")")
-	// 用 cleaner 缓冲丢弃(2026-08-22 实测分片)。
+	// SSE 解析：兼容旧 v2（event:message + data:{"type":"text","content":...}）
+	// 与新 v3（event:message + data:{"messageType":"assistant","content":...}，
+	// reasoningContent 为思考段、不输出；event:dialogId/usage 忽略）。
+	// <think>...</think> 思考段剔除；event:finish 为流结束。
+	// 清洗：独立 "webSearch" 帧跳过；citation 标记（跨帧分片）用 cleaner 丢弃。
 	inThink := false
 	cc := newCitationCleaner()
 	emit := func(text string) {
@@ -170,24 +181,48 @@ func (c *Client) Complete(token string, req CompletionRequest, onDelta func(Delt
 	}
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	eventName := ""
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
+		if strings.HasPrefix(line, "event:") {
+			eventName = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
+			continue
+		}
 		if !strings.HasPrefix(line, "data:") {
 			continue
 		}
 		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-		if payload == `{"content":"[DONE]"}` {
+		if payload == `{"content":"[DONE]"}` || payload == "[DONE]" {
 			res.Done = true
 			continue
 		}
 		var ev struct {
-			Type    string `json:"type"`
-			Content string `json:"content"`
+			Type             string `json:"type"`
+			MessageType      string `json:"messageType"`
+			Content          string `json:"content"`
+			ReasoningContent string `json:"reasoningContent"`
 		}
 		if err := json.Unmarshal([]byte(payload), &ev); err != nil {
 			continue
 		}
-		if ev.Type != "text" || ev.Content == "" {
+		if eventName == "error" {
+			if ev.Content != "" {
+				res.Err = fmt.Sprintf("mimo chat: %s", ev.Content)
+			}
+			continue
+		}
+		if ev.ReasoningContent != "" && ev.Content == "" {
+			continue // v3 思考段不输出
+		}
+		if ev.Content == "" {
+			continue
+		}
+		// 旧协议必须 type=text；新协议 event:message 的 messageType=assistant。
+		if eventName == "finish" {
+			res.Done = true
+		} else if eventName != "" && eventName != "message" {
+			continue // 跳过 dialogId/usage 等其他事件
+		} else if ev.Type != "" && ev.Type != "text" && ev.MessageType == "" {
 			continue
 		}
 		// 独立 webSearch 标记帧(联网搜索状态,非正文)
@@ -323,7 +358,7 @@ func (c *Client) ASR(token, fileName string, audio []byte) (string, error) {
 	taskID := rec.Data.TaskID.String()
 	deadline := time.Now().Add(60 * time.Second)
 	for time.Now().Before(deadline) {
-		stResp, err := c.tls.Request(httpclient.GET, c.base+"/open-apis/asr/recognizeStatus?taskId="+taskID,
+		stResp, err := c.tls.Request(httpclient.GET, c.apiURL(token, "/open-apis/asr/recognizeStatus")+"&taskId="+taskID,
 			authHeaders(token), nil, nil)
 		if err != nil {
 			time.Sleep(500 * time.Millisecond)

@@ -153,8 +153,8 @@ type Config struct {
 	MinimaxDeviceID  string // URL 参数 device_id(数字;抓包提取)
 	MinimaxUserID    string // URL 参数 user_id(数字;抓包提取)
 
-	// Mimo(aistudio.xiaomimimo.com)网页逆向通道配置(直连,协议见 docs/MIMO.md)。
-	MimoWebTokens string // token 池文件路径(每行一个 cookie xiaomichatbot_ph 值)
+	// Mimo(mimo.mi.com/studio/)网页逆向通道配置(直连,协议见 docs/MIMO.md)。
+	MimoWebTokens string // token 池文件路径(每行一个完整 Cookie 串)
 	MimoModels    []string
 
 	// 腾讯元宝(yuanbao.tencent.com)网页逆向通道配置。

@@ -15,6 +15,7 @@
 // 幂等:提取值与 NAS 部署区现值 md5 对比,变化才推。
 // 凭证红线:日志只记 OK/FAIL + 长度/天数,绝不打印凭证内容。
 import http from "node:http";
+import net from "node:net";
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -43,9 +44,10 @@ const cmdT = (c, method, params, ms = 20000) =>
 // invalid token(前两轮"游客票"误判实为未解包)。jsonField: "value" 解包。
 const SITES = [
   { name: "deepseek", url: "https://chat.deepseek.com/", kind: "local", keys: ["userToken"], file: "deepseek_tokens.txt", jsonField: "value" },
-  { name: "minimax", url: "https://agent.minimaxi.com/", kind: "local", keys: ["_token"], file: "minimax_tokens.txt", jwt: true },
-  { name: "mimo", url: "https://aistudio.xiaomimimo.com/", kind: "cookies", domain: /xiaomimimo|xiaomi/i, require: "xiaomichatbot_ph", file: "mimo_tokens.txt",
-    assemble: (rel) => rel.map((x) => `${x.name}=${x.value}`).join("; ") },
+  { name: "minimax", url: "https://agent.minimax.cn/", kind: "local", keys: ["_token"], file: "minimax_tokens.txt", jwt: true },
+  // 2026-12-28 MiMo 迁到 mimo.mi.com/studio/，Cookie 名改为 mimo-mi-st_ph/serviceToken/slh（兼容旧名）
+  { name: "mimo", url: "https://mimo.mi.com/studio/", kind: "cookies", domain: /mimo\.mi\.com$|(^|\.)mi\.com$|xiaomimimo|xiaomi/i, requireAny: ["mimo-mi-st_ph", "xiaomichatbot_ph"], file: "mimo_tokens.txt",
+    assemble: (rel) => rel.filter((x) => /mimo\.mi\.com$/i.test(x.domain) || (x.name === "userId" && /(^|\.)mi\.com$/i.test(x.domain))).map((x) => `${x.name}=${x.value}`).join("; ") },
   { name: "qianwen", url: "https://www.qianwen.com/", kind: "cookies", domain: /qianwen/i, require: "tongyi_sso_ticket", file: "qianwen_tokens.txt",
     assemble: (rel) => rel.map((x) => `${x.name}=${x.value}`).join("; ") },
   { name: "grok", url: "https://grok.com/", kind: "cookies", domain: /grok\.com/i, require: "sso", file: "grok_cookies.txt",
@@ -156,8 +158,9 @@ async function harvestSite(site) {
       const gr = await cmdT(c, "Network.getAllCookies");
       const all = gr.result.cookies || [];
       const rel = all.filter((ck) => site.domain.test(ck.domain));
-      const req = rel.find((x) => x.name === site.require);
-      if (!req || !req.value) throw new Error(`no ${site.require} cookie (logged out?)`);
+      const reqNames = site.requireAny || [site.require];
+      const req = rel.find((x) => reqNames.includes(x.name) && x.value);
+      if (!req) throw new Error(`no ${reqNames.join("/")} cookie (logged out?)`);
       value = site.assemble(rel);
     }
     return { [site.file]: value };
@@ -166,24 +169,54 @@ async function harvestSite(site) {
   }
 }
 
-function remoteMd5(file) {
-  try {
-    const out = execSync(`ssh -o BatchMode=yes ${NAS} "md5sum '${DST}/${file}' 2>/dev/null | cut -d' ' -f1"`, { encoding: "utf8", timeout: 20000 });
-    return out.trim();
-  } catch {
-    return "";
+// NUC 从 suspend 恢复时 network-online.target 可能仍显示 active，但路由尚未就绪；
+// 显式等待 NAS SSH 可达，避免 deepseek 推送出现 Network is unreachable。
+async function tcpReachable(host, port, timeoutMs = 2000) {
+  return new Promise((resolve) => {
+    const s = net.connect({ host, port });
+    const done = (ok) => { s.destroy(); resolve(ok); };
+    s.setTimeout(timeoutMs, () => done(false));
+    s.once("connect", () => done(true));
+    s.once("error", () => done(false));
+  });
+}
+async function waitForNas(timeoutMs = 120000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await tcpReachable("10.10.10.2", 22)) return true;
+    await sleep(2000);
   }
+  return false;
+}
+function shRetry(cmd, opts = {}, attempts = 4, delayMs = 3000) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return execSync(cmd, { shell: "/bin/bash", ...opts });
+    } catch (e) {
+      lastErr = e;
+      if (i < attempts - 1) {
+        console.log(`[harvest] ssh retry ${i + 1}/${attempts - 1}`);
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs);
+      }
+    }
+  }
+  throw lastErr;
+}
+
+function remoteMd5(file) {
+  const out = shRetry(`ssh -o BatchMode=yes ${NAS} "md5sum '${DST}/${file}' 2>/dev/null | cut -d' ' -f1"`, { encoding: "utf8", timeout: 20000 });
+  return out.trim();
 }
 
 function pushToken(file, content) {
   const remote = `${DST}/${file}`;
   // cat | ssh 直写(对齐 doubao-hook 通路);管道规避群晖 SFTP 兼容问题
-  execSync(`cat | ssh -o BatchMode=yes ${NAS} "cat > '${remote}'"`, {
+  shRetry(`cat | ssh -o BatchMode=yes ${NAS} "cat > '${remote}'"`, {
     input: content + "\n",
     timeout: 20000,
-    shell: "/bin/bash",
   });
-  execSync(`ssh -o BatchMode=yes ${NAS} "chmod 644 '${remote}'"`, { timeout: 15000 });
+  shRetry(`ssh -o BatchMode=yes ${NAS} "chmod 644 '${remote}'"`, { timeout: 15000 }, 3, 2000);
 }
 
 // 本地 state 落盘:供同机后续任务使用(如 minimax-checkin 签到读当日 token),
@@ -199,6 +232,7 @@ function saveState(file, content) {
 }
 
 console.log("[harvest]", new Date().toISOString(), "start");
+if (!(await waitForNas())) console.log("[harvest] WARN 10.10.10.2:22 120s 内不可达，仍尝试提取(推送将重试)");
 const failures = [];
 for (const site of SITES) {
   try {

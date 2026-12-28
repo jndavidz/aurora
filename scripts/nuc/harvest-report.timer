@@ -1,9 +1,9 @@
 [Unit]
-Description=Daily harvest report (09:45, after checkin 09:00+rand30)
+Description=Daily harvest report (08:15 + rand 1min, after checkin 08:13)
 
 [Timer]
-OnCalendar=*-*-* 09:45:00
-RandomizedDelaySec=600
+OnCalendar=*-*-* 08:15:00
+RandomizedDelaySec=60
 Persistent=true
 Unit=harvest-report.service
 

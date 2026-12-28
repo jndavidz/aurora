@@ -29,16 +29,22 @@ const now = () => new Date().toISOString();
 
 // ── 1. 探测 ──────────────────────────────────────────────────────────
 let data;
-try {
-  const res = await fetch(`${BASE}/v1/health/credentials`, {
-    headers: { Authorization: `Bearer ${TOKEN}` },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  data = await res.json();
-} catch (err) {
-  console.error(`[keeper][ERROR] 探测失败(${BASE}): ${err.message} —— NAS 不可达或服务未监听`);
-  process.exit(2);
+for (let attempt = 1; attempt <= 4; attempt++) {
+  try {
+    const res = await fetch(`${BASE}/v1/health/credentials`, {
+      headers: { Authorization: `Bearer ${TOKEN}` },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = await res.json();
+    break;
+  } catch (err) {
+    if (attempt === 4) {
+      console.error(`[keeper][ERROR] 探测失败(${BASE}): ${err.message} —— NAS 不可达或服务未监听`);
+      process.exit(2);
+    }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
 }
 
 // ── 2. 汇总 ──────────────────────────────────────────────────────────

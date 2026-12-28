@@ -1,4 +1,4 @@
-# Mimo(aistudio.xiaomimimo.com)网页逆向接入 —— 直连通道
+# Mimo(mimo.mi.com/studio/)网页逆向接入 —— 直连通道
 
 > 完成时间: 2026-08-14。**直连逆向**(不走 CDP 桥):Mimo 认证简单
 > (登录 cookie + URL 参数),无需签名。chat/coding/ASR 三接口实测全通。
@@ -15,16 +15,19 @@
 
 ## 二、协议要点(2026-08-14 CDP 抓包 + 直连实测)
 
-- **认证**:登录 cookie `xiaomichatbot_ph`/`xiaomichatbot_serviceToken`/`userId`。
-  token 文件每行一个**完整 Cookie 串**(`xiaomichatbot_ph="..."; ...; userId=...`);
-  客户端从中提取 ph 值作 URL 查询参数,并把整串放 Cookie 头。
-- **Chat**:`POST /open-apis/bot/chat?xiaomichatbot_ph=<urlencode(ph)>`
+- **认证（2026-12-28 迁移）**:官网从 `aistudio.xiaomimimo.com` 迁到
+  `mimo.mi.com/studio/`，Cookie 名改为 `mimo-mi-st_ph` / `mimo-mi-st_serviceToken` /
+  `mimo-mi-st_slh` + `userId`（客户端仍兼容旧 `xiaomichatbot_ph`）。
+  token 文件每行一个**完整 Cookie 串**；客户端提取 ph 值作 URL 查询参数
+  `mimo-mi-st_ph`，并把整串放 Cookie 头。
+- **Chat**:`POST https://mimo.mi.com/studio/open-apis/react/chat?mimo-mi-st_ph=<urlencode(ph)>`
+  （2026-12-28 起新站 v3 协议；旧 `/open-apis/bot/chat` 会返回“平台升级啦，请刷新页面”错误帧）
   body `{msgId, conversationId, query, isEditedQuery:false, modelConfig:{enableThinking,
   webSearchStatus, model}, multiMedias:[]}`。
   - conversationId 前端生成(32hex),每轮新建(多轮靠拍平 prompt)
-  - 响应 SSE:`event:message` + `data:{"type":"text","content":...}` 正文增量;
-    `<think>...</think>` 思考段剔除;`event:finish`(`[DONE]`)结束;
-    `event:usage` 用量
+  - 响应 SSE（v3）:`event:message` + `data:{"messageType":"assistant","content":...}`
+    正文增量；`reasoningContent` 思考段不输出（兼容旧 v2 `type:text` 格式）；
+    `event:dialogId` / `event:usage` 忽略；`event:finish` 结束
 - **ASR**(`/v1/audio/transcriptions` model=mimo-v2.5-asr)四步:
   1. `POST /open-apis/resource/genUploadInfo {"fileName":"x.mp3"}`(页面统一 .mp3 命名)
      → `{resourceUrl(下载签名), uploadUrl(上传签名)}`

@@ -1,9 +1,9 @@
 [Unit]
-Description=Daily token harvest (08:15 + rand 30min, after NUC wake ~08:00; Persistent catches up on boot)
+Description=Daily token harvest (08:11 + rand 1min, cluster right after NUC wake; Persistent catches up on boot)
 
 [Timer]
-OnCalendar=*-*-* 08:15:00
-RandomizedDelaySec=1800
+OnCalendar=*-*-* 08:11:00
+RandomizedDelaySec=60
 Persistent=true
 Unit=token-harvester.service
 

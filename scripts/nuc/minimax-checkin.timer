@@ -1,9 +1,9 @@
 [Unit]
-Description=Daily MiniMax checkin (09:00 + rand 30min, after token-harvester 08:15)
+Description=Daily MiniMax checkin (08:13 + rand 1min, after token-harvester 08:11)
 
 [Timer]
-OnCalendar=*-*-* 09:00:00
-RandomizedDelaySec=1800
+OnCalendar=*-*-* 08:13:00
+RandomizedDelaySec=60
 Persistent=true
 Unit=minimax-checkin.service
 
