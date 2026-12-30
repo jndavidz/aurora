@@ -20,9 +20,8 @@ ARG RUNTIME_BASE=alpine:3.20
 FROM golang:${GO_VERSION}-alpine AS build
 WORKDIR /src
 
-# 可选:构建时注入 GOPROXY(国内/NAS 构建用 goproxy.cn 加速);
-# 不传则空,Go 用默认 proxy.golang.org(CI 国外构建不受影响)
-ARG GOPROXY=
+# 国内镜像站基线（可构建时用 --build-arg GOPROXY=... 覆盖；CI 国外可用 proxy.golang.org,direct）
+ARG GOPROXY=https://goproxy.cn,direct
 ENV GOPROXY=${GOPROXY}
 
 # 1) 先拷贝 module 清单(几乎不变,缓存命中率最高)
