@@ -14,6 +14,29 @@
 import { createConnection } from "node:net";
 import { createHash, randomBytes } from "node:crypto";
 
+// 后台打开新标签: 不激活新标签、不切换用户当前观看的页面(Edge 157 实测有效)
+// 返回 /json/list 中的 target 对象(含 id / webSocketDebuggerUrl),与旧 /json/new 返回形状一致
+export async function openBackgroundTab(url, port = 9222, host = "127.0.0.1") {
+  const get = (p) => fetch(`http://${host}:${port}${p}`).then((r) => r.json());
+  const ver = await get("/json/version");
+  const c = await cdp(ver.webSocketDebuggerUrl);
+  let targetId;
+  try {
+    const r = await c.cmd("Target.createTarget", { url, background: true });
+    if (r.error) throw new Error(r.error.message);
+    targetId = r.result.targetId;
+  } finally {
+    c.close();
+  }
+  for (let i = 0; i < 20; i++) {
+    const list = await get("/json/list");
+    const t = list.find((x) => x.id === targetId);
+    if (t) return t;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return { id: targetId, url };
+}
+
 export async function cdp(wsUrl) {
   const u = new URL(wsUrl);
   const key = randomBytes(16).toString("base64");

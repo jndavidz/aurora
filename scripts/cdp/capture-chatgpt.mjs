@@ -14,7 +14,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 
-const { cdp } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
+const { cdp, openBackgroundTab } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PUSH = process.argv.includes("--push");
@@ -41,8 +41,7 @@ for (let i = 0; i < 40; i++) { try { await getJSON(9222, "/json/version"); break
 const targets = await getJSON(9222, "/json");
 let t = targets.find((x) => x.type === "page" && x.url.startsWith(SITE_URL));
 if (!t) {
-  const r = await httpReq(9222, "PUT", "/json/new?" + encodeURIComponent(SITE_URL));
-  t = JSON.parse(r.body);
+  t = await openBackgroundTab(SITE_URL);
 }
 const c = await cdp(t.webSocketDebuggerUrl);
 

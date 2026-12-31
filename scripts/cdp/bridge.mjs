@@ -39,7 +39,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 
-const { cdp } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
+const { cdp, openBackgroundTab } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
 
 const PORT = parseInt(process.env.BRIDGE_PORT || "8799", 10);
 const HOST = process.env.BRIDGE_HOST || "127.0.0.1"; // 0.0.0.0 = 局域网可达(供 NAS 转发)
@@ -201,21 +201,9 @@ function getJSON(p) {
   });
 }
 
+// 后台打开新标签,不切换用户当前观看的页面
 function openTarget(url) {
-  return new Promise((res, rej) => {
-    const req = http.request(
-      { host: CDP_HOST, port: CDP_PORT, path: "/json/new?" + encodeURIComponent(url), method: "PUT" },
-      (r) => {
-        let d = "";
-        r.on("data", (c) => (d += c));
-        r.on("end", () => {
-          try { res(JSON.parse(d)); } catch (e) { rej(e); }
-        });
-      }
-    );
-    req.on("error", rej);
-    req.end();
-  });
+  return openBackgroundTab(url, CDP_PORT, CDP_HOST);
 }
 
 // 每 provider 一个 CDP 连接(页面 target 不同:gemini.google.com / claude.ai 等)。
@@ -232,7 +220,7 @@ async function ensureConn(adapter) {
   if (existing && existing.c) return existing;
   let page = await findTarget(adapter.pageMatch);
   if (!page) {
-    console.log("[cdp][" + adapter.name + "] page not open, trying /json/new...");
+    console.log("[cdp][" + adapter.name + "] page not open, trying background tab...");
     try { await openTarget(adapter.homeUrl); } catch (e) {
       console.error("[cdp][" + adapter.name + "] openTarget failed:", e.message);
     }

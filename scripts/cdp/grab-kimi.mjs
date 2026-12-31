@@ -1,7 +1,7 @@
 // 抓取 kimi refresh_token(页面 localStorage)→ 写文件
 import http from "node:http";
 import fs from "node:fs";
-const { cdp } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
+const { cdp, openBackgroundTab } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
 const getJSON = (p) => new Promise((res, rej) => {
   http.get({ host: "127.0.0.1", port: 9222, path: p }, (r) => {
     let d = "";
@@ -14,13 +14,7 @@ let page = targets.find((t) => t.type === "page" && /kimi\.com/.test(t.url));
 let opened = false;
 if (!page) {
   // 临时开页(kimi 登录态在 profile,加载后 localStorage 即有最新 token)
-  const nb = await new Promise((res, rej) => {
-    http.request({ host: "127.0.0.1", port: 9222, path: "/json/new?" + encodeURIComponent("https://www.kimi.com/"), method: "PUT" }, (r) => {
-      let d = "";
-      r.on("data", (c) => (d += c));
-      r.on("end", () => { try { res(JSON.parse(d)); } catch (e) { rej(e); } });
-    }).on("error", rej).end();
-  });
+  const nb = await openBackgroundTab("https://www.kimi.com/");
   page = { id: nb.id };
   opened = true;
   console.log("已临时打开 kimi 页面:", nb.id);

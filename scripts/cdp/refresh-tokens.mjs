@@ -12,7 +12,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 
-const { cdp } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
+const { cdp, openBackgroundTab } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
 
 const KEEPER_PORT = 8798;
 const CDP_PORT = 9222;
@@ -66,8 +66,7 @@ async function ensurePage(url) {
     } catch { }
     await sleep(2000);
   }
-  const r = await httpReq(CDP_PORT, "PUT", "/json/new?" + encodeURIComponent(url));
-  const t = JSON.parse(r.body);
+  const t = await openBackgroundTab(url, CDP_PORT);
   console.log("[refresh] opened new page:", url);
   return t;
 }

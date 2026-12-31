@@ -7,7 +7,7 @@
 // 默认行为: 依次尝试常见正文选择器; 找不到则取 body.innerText; 输出到 --out 或 stdout
 // 平台: Windows 侧 node.exe 跑(直连 127.0.0.1:9222); 或 WSL 侧跑加 --host <宿主IP>
 //       (启动浏览器: bash start-chrome-cdp.sh start)
-import { cdp } from "./cdp-helper.mjs";
+import { cdp, openBackgroundTab } from "./cdp-helper.mjs";
 import http from "node:http";
 import fs from "node:fs";
 
@@ -50,7 +50,7 @@ let page = targets.find((t) => t.type === "page" && t.url !== "about:blank") || 
 if (!page) {
   const ver = await getJSON("/json/version");
   const c0 = await cdp(ver.webSocketDebuggerUrl);
-  const { result } = await c0.cmd("Target.createTarget", { url: "about:blank" });
+  const { result } = await c0.cmd("Target.createTarget", { url: "about:blank", background: true });
   c0.close();
   await sleep(1200);
   targets = await getJSON("/json");

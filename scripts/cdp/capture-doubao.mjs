@@ -11,7 +11,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 
-const { cdp } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
+const { cdp, openBackgroundTab } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PUSH = process.argv.includes("--push");
@@ -32,9 +32,7 @@ function getJSON(p) {
 const targets = await getJSON("/json");
 let page = targets.find((t) => t.type === "page" && /doubao\.com/.test(t.url));
 if (!page) {
-  await new Promise((res) => {
-    http.request({ host: "127.0.0.1", port: 9222, path: "/json/new?" + encodeURIComponent("https://www.doubao.com/"), method: "PUT" }, (r) => { r.on("end", res); r.resume(); }).end();
-  });
+  await openBackgroundTab("https://www.doubao.com/");
   await sleep(10000);
   const t2 = await getJSON("/json");
   page = t2.find((t) => t.type === "page" && /doubao\.com/.test(t.url));

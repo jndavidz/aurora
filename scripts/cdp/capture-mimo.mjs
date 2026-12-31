@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const { cdp } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
+const { cdp, openBackgroundTab } = await import(new URL("./cdp-helper.mjs", import.meta.url).href);
 
 const SECONDS = parseInt(process.argv[2] || "600", 10);
 const OUT = path.join(os.tmpdir(), "mimo_capture.json");
@@ -29,20 +29,7 @@ async function findOrOpen() {
   const targets = await getJSON("/json");
   const page = targets.find((t) => t.type === "page" && t.url.includes("mimimo.com"));
   if (page) return page;
-  await new Promise((res, rej) => {
-    const req = http.request(
-      { host: "127.0.0.1", port: 9222, path: "/json/new?" + encodeURIComponent("https://aistudio.xiaomimimo.com/"), method: "PUT" },
-      (r) => {
-        let d = "";
-        r.on("data", (c) => (d += c));
-        r.on("end", () => {
-          try { res(JSON.parse(d)); } catch (e) { rej(e); }
-        });
-      }
-    );
-    req.on("error", rej);
-    req.end();
-  });
+  await openBackgroundTab("https://aistudio.xiaomimimo.com/");
   await new Promise((r) => setTimeout(r, 4000));
   const targets2 = await getJSON("/json");
   return targets2.find((t) => t.type === "page" && t.url.includes("mimimo.com")) || null;

@@ -15,12 +15,12 @@
 
 通道 1/2 的抓取**统一在 Windows 侧跑**(`D:\PortableApps\_tools\node-v26.14.0-win-x64\node.exe`):WSL NAT 下 `127.0.0.1` 不可达 Windows 回环端口(Chrome 强制绑回环)。通道 3 在 NUC 上跑,由 bridge.mjs 常驻。
 
-操作 Edge(通道 2,用户日常在用)纪律:①操作用户在用的浏览器前先告知影响 ②一律优先 `--new-tab`(不顶掉用户正在看的页面) ③9222 不通时,先完全退出 Edge,再从固定项/脚本带参数重开(已运行的实例不会补开调试端口)。
+操作 Edge(通道 2,用户日常在用)纪律:①操作用户在用的浏览器前先告知影响 ②打开新网页一律用 CDP `Target.createTarget {url, background: true}` 后台创建,不激活新标签、不导航用户当前标签(`/json/new` 与 `--new-tab` 会前置标签,仅在用户明确要求前台时再用;Edge 157 实测 `background: true` 不改变窗口标题/活动标签) ③9222 不通时,先完全退出 Edge,再从固定项/脚本带参数重开(已运行的实例不会补开调试端口)。
 
 > **2026-12-09 变更**:本机 Tabbit 已不用,通道 2 改为系统自带 **Microsoft Edge 157.0.4341.60**,复用日常 profile。
 > Edge 157(Chromium 136+ 同源安全限制)在默认 user-data-dir 下忽略 `--remote-debugging-port`;用 junction
 > `D:\PortableApps\_net\CDP\edge-userdata` → `%LOCALAPPDATA%\Microsoft\Edge\User Data` 绕过,端口 9222。
-> 多窗口不算多实例(判据是主进程数);同一 profile 严禁双实例。详见
+> 多窗口不算多实例(判据是主进程数);同一 profile 严禁双实例。系统默认浏览器关联(`http`/`https`/`MSEdgeHTM` 的 `shell\open\command`)必须带同一 `--user-data-dir`,否则单实例按路径匹配失败、外部软件点链接会被静默吞掉。详见
 > `D:\_work\dev\docs\dual-pc\win11-ltsc2024安装与设置.md` §5.2。
 
 > **历史(2026-09-20,Tabbit 已弃用)**:国际版 Tabbit 已卸载,改用**国内版**。exe 与 profile 均在
