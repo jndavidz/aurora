@@ -24,7 +24,7 @@
 | **Gemini**(CDP 桥) | Google 登录 cookie | NUC Chrome profile | **~399 天滚动** | 桥全自动:每请求自捕获刷新 + 空闲休眠/请求唤醒 + 崩溃自愈 |
 | **Claude**(CDP 桥) | 登录 cookie | NUC Chrome profile | **~28 天滚动** | 桥全自动:模板/客户端头每请求自刷新;5h+7d 双限额实时监控 |
 | **MiniMax** | token(JWT) | `minimax_tokens.txt` | JWT **~38 天**;登录态 ≤60 天 | **NUC harvester 每日提取** + **每日签到**(`minimax-checkin.timer` 09:00,实测 day4 +1000 积分);登录态死亡需 NUC Chrome 人工重登一次 |
-| **Mimo** | Cookie 串 | `mimo_tokens.txt` | **~30 天固定,不滚动** | **NUC harvester 每日提取**;每月在 NUC Chrome 人工登录一次 |
+| **Mimo** | Cookie 串 | `mimo_tokens.txt` | **~30 天固定,不滚动** | **NUC harvester 每日提取**;会话 cookie 被清时在登出页点击 Sign in 复用小米账号 SSO 自动重登,SSO 也失效才需在 NUC Chrome 人工登录一次 |
 | ~~元宝~~ | — | — | — | 已关停(2026-08-14 风控冻结),勿启用 |
 
 ## 保活机制分级
@@ -32,7 +32,7 @@
 **全自动**:GLM/Kimi(进程换发)、Gemini/Claude(桥自刷新)、ChatGPT 池内(健康检查换发)、
 MiniMax/Mimo/Grok/千问/DeepSeek(harvester 每日提取)。
 
-**半自动**(人工一次性操作后长期有效):MiniMax(≥60 天重登)、Mimo(每月登录)。
+**半自动**(人工一次性操作后长期有效):MiniMax(≥60 天重登)、Mimo(会话失效时 SSO 自动重登,SSO 失效才需人工登录)。
 
 **高风险**:豆包(冻结)、MiniMax 积分配额(2056 耗尽,恢复后自动可用)、
 Grok(usage_limit_reached 需重登)、千问高频(受 x5sec 20 分钟时效支配)。
@@ -43,11 +43,13 @@ Grok(usage_limit_reached 需重登)、千问高频(受 x5sec 20 分钟时效支�
   (改配置先改仓库再同步,含 service/timer)。
 - **调度**:每日 **08:15+rand30min**(对齐 NUC 开机窗口 08:00–00:30;Persistent=true
   错点开机补跑);After=chrome-cdp.service。
-- **站点(5)**:deepseek(localStorage,JSON 解包)/ minimax(_token+JWT exp 校验)/
-  mimo(cookie 串)/ qianwen(ticket+x5sec)/ grok(uid|cookie 串)。
-  排除:豆包(冻结)/ GLM·Kimi(tokens-state 自愈)/ Gemini·Claude·ChatGPT(桥/池体系)。
+- **站点(6)**:deepseek(localStorage,JSON 解包)/ minimax(_token+JWT exp 校验)/
+  mimo(cookie 串;缺 cookie 时点击 Sign in 复用小米 SSO 自动重登:查找按钮 8 秒、点击后等待 cookie 20 秒并二次确认,失败则 FAIL)/
+  qianwen(ticket+x5sec)/ grok(uid|cookie 串)/ chatgpt(access+session)。
+  排除:豆包(冻结)/ GLM·Kimi(tokens-state 自愈)/ Gemini·Claude(桥体系)。
 - **机制**:md5 幂等(变化才推)→ NAS 部署区 → E3 热加载;state 落盘
-  `/opt/credential-keeper/state/`(600)供签到等后续任务使用;`cdp.cmd` 20s 超时防挂起。
+  `/opt/credential-keeper/state/`(600)供签到等后续任务使用;`cdp.cmd` 20s 超时防挂起;
+  `HARVEST_AUTOLOGIN=0` 可临时关闭 MiMo 自动重登作回滚。
 - **凭证红线**:日志只记 OK/FAIL + 长度,绝不打印凭证内容。
 - **手动触发**:`ssh root@10.10.10.3 'node /opt/credential-keeper/token-harvester.mjs'`
 - **每日报告**:`harvest-report.timer` 09:45 汇总当天 harvester + checkin 结果到 journal

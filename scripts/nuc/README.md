@@ -14,7 +14,7 @@ NUC(nuc-hifi,10.10.10.3)上所有 systemd 单元与运维脚本的**权威副本
 | `aurora-bridge.service` | `/etc/systemd/system/aurora-bridge.service` | 桥常驻;BRIDGE_HOST=0.0.0.0 / IDLE_TIMEOUT_MIN=0 |
 | `credential-keeper.service` | `/etc/systemd/system/credential-keeper.service` | D4 凭证探测(oneshot;SuccessExitStatus=1)；现由 `wb-nuc-daily.sh` 串行 `systemctl start` |
 | `credential-keeper.timer` | `/etc/systemd/system/credential-keeper.timer` | **已停用（disable --now）**；2026-12-28 起因 wb-daily 08:10 统一调度，保留文件作回滚，禁止重新 enable |
-| `token-harvester.mjs` | `/opt/credential-keeper/token-harvester.mjs` | **G1 统一凭证提取器(2026-09-05)**:CDP 从本机 Chrome 读各站 localStorage/cookie,md5 幂等推 NAS 部署区;站点 deepseek/minimax/mimo/qianwen/grok/chatgpt（豆包冻结/GLM·Kimi 自愈）;凭证不入日志 |
+| `token-harvester.mjs` | `/opt/credential-keeper/token-harvester.mjs` | **G1 统一凭证提取器(2026-09-05)**:CDP 从本机 Chrome 读各站 localStorage/cookie,md5 幂等推 NAS 部署区;站点 deepseek/minimax/mimo/qianwen/grok/chatgpt（豆包冻结/GLM·Kimi 自愈）;MiMo 登录 cookie 缺失时自动点击页面 Sign in 复用小米 SSO 重登（`HARVEST_AUTOLOGIN=0` 可关闭）;凭证不入日志 |
 | `token-harvester.service` | `/etc/systemd/system/token-harvester.service` | 提取器 oneshot；现由 `wb-nuc-daily.sh` 串行 `systemctl start` |
 | `token-harvester.timer` | `/etc/systemd/system/token-harvester.timer` | **已停用（disable --now）**；保留作回滚，禁止重新 enable |
 | `minimax-checkin.mjs` | `/opt/credential-keeper/minimax-checkin.mjs` | MiniMax 每日签到(纯 Node API,签名体系同对话;token 读 harvester state) |

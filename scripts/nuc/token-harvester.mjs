@@ -46,7 +46,9 @@ const SITES = [
   { name: "deepseek", url: "https://chat.deepseek.com/", kind: "local", keys: ["userToken"], file: "deepseek_tokens.txt", jsonField: "value" },
   { name: "minimax", url: "https://agent.minimax.cn/", kind: "local", keys: ["_token"], file: "minimax_tokens.txt", jwt: true },
   // 2026-12-28 MiMo 迁到 mimo.mi.com/studio/，Cookie 名改为 mimo-mi-st_ph/serviceToken/slh（兼容旧名）
+  // 2027-01-01 会话 cookie 会被站点登出清除；缺 cookie 时点击页面 Sign in 复用小米账号 SSO 自动重登。
   { name: "mimo", url: "https://mimo.mi.com/studio/", kind: "cookies", domain: /mimo\.mi\.com$|(^|\.)mi\.com$|xiaomimimo|xiaomi/i, requireAny: ["mimo-mi-st_ph", "xiaomichatbot_ph"], file: "mimo_tokens.txt",
+    autoLogin: { labels: ["Sign in", "立即登录"], findButtonMs: 8000, cookieWaitMs: 20000, confirmAny: ["mimo-mi-st_serviceToken", "userId"] },
     assemble: (rel) => rel.filter((x) => /mimo\.mi\.com$/i.test(x.domain) || (x.name === "userId" && /(^|\.)mi\.com$/i.test(x.domain))).map((x) => `${x.name}=${x.value}`).join("; ") },
   { name: "qianwen", url: "https://www.qianwen.com/", kind: "cookies", domain: /qianwen/i, require: "tongyi_sso_ticket", file: "qianwen_tokens.txt",
     assemble: (rel) => rel.map((x) => `${x.name}=${x.value}`).join("; ") },
@@ -111,6 +113,85 @@ function validJWT(token) {
   }
 }
 
+const AUTO_LOGIN_ENABLED = process.env.HARVEST_AUTOLOGIN !== "0";
+
+function hasRequiredCookie(cookies, site) {
+  const names = site.requireAny || [site.require];
+  return cookies.some((x) => site.domain.test(x.domain) && names.includes(x.name) && x.value);
+}
+
+function hasConfirmCookie(cookies, site) {
+  const names = (site.autoLogin && site.autoLogin.confirmAny) || [];
+  if (!names.length) return true;
+  return cookies.some((x) => site.domain.test(x.domain) && names.includes(x.name) && x.value);
+}
+
+// 仅复用浏览器里仍有效的 SSO 会话：在已打开的登出页点击登录按钮，等站点 cookie 回来再继续读取。
+// 不自动填表、不处理验证码/同意弹窗；SSO 也失效时等待超时，由调用方按原因报 FAIL。
+async function tryAutoLogin(c, site) {
+  const cfg = site.autoLogin;
+  const labels = cfg.labels || ["Sign in", "立即登录"];
+  try {
+    const findDeadline = Date.now() + (cfg.findButtonMs || 8000);
+    let clicked = false;
+    let evalResponded = false;
+    while (Date.now() < findDeadline) {
+      const expr = `(() => {
+        const labels = ${JSON.stringify(labels)};
+        const el = [...document.querySelectorAll("button,a")].find((e) => {
+          const text = (e.innerText || "").trim();
+          const r = e.getBoundingClientRect();
+          return labels.includes(text) && r.width > 0 && r.height > 0 && !e.disabled;
+        });
+        if (!el) return "not_found";
+        el.click();
+        return "clicked";
+      })()`;
+      try {
+        const r = await cmdT(c, "Runtime.evaluate", { expression: expr, returnByValue: true }, 5000);
+        evalResponded = true;
+        if (r.result && r.result.result && r.result.result.value === "clicked") {
+          clicked = true;
+          break;
+        }
+      } catch { /* 页面跳转/未就绪，下一轮再试 */ }
+      await sleep(1000);
+    }
+    if (!clicked) {
+      const reason = evalResponded ? "not_found" : "cdp_error";
+      console.log(`[harvest] ${site.name}: auto-login ${reason === "not_found" ? "button not found" : "cdp_error"}`);
+      return { ok: false, reason };
+    }
+    console.log(`[harvest] ${site.name}: clicked sign-in, waiting for SSO session`);
+    const cookieDeadline = Date.now() + (cfg.cookieWaitMs || 20000);
+    let pollResponded = false;
+    while (Date.now() < cookieDeadline) {
+      await sleep(1000);
+      try {
+        const gr = await cmdT(c, "Network.getAllCookies", {}, 5000);
+        pollResponded = true;
+        let cookies = gr.result && gr.result.cookies || [];
+        if (hasRequiredCookie(cookies, site)) {
+          // 等 cookie 写全并二次确认，避免只看到部分字段就推送残缺串。
+          await sleep(2000);
+          const gc = await cmdT(c, "Network.getAllCookies", {}, 5000);
+          cookies = gc.result && gc.result.cookies || [];
+          if (hasRequiredCookie(cookies, site) && hasConfirmCookie(cookies, site)) {
+            console.log(`[harvest] ${site.name}: auto-login ok`);
+            return { ok: true };
+          }
+        }
+      } catch { /* 登录页跳转期间继续轮询 */ }
+    }
+    const reason = pollResponded ? "timed_out" : "cdp_error";
+    console.log(`[harvest] ${site.name}: auto-login ${reason === "timed_out" ? "timed out" : "cdp_error"}`);
+    return { ok: false, reason };
+  } finally {
+    // 登录可能把当前标签带去 account.mi.com；无论成败都带回站点页，供次日匹配和后续读取。
+    try { await cmdT(c, "Page.navigate", { url: site.url }, 5000); } catch { }
+  }
+}
+
 // harvestSite 返回 {文件名: 内容} 映射(多数站单文件;chatgpt 双文件)。
 async function harvestSite(site) {
   const t = await ensurePage(site.url);
@@ -155,12 +236,26 @@ async function harvestSite(site) {
       }
       if (site.jwt && !validJWT(value)) throw new Error("token expired/invalid JWT");
     } else {
-      const gr = await cmdT(c, "Network.getAllCookies");
-      const all = gr.result.cookies || [];
-      const rel = all.filter((ck) => site.domain.test(ck.domain));
+      let gr = await cmdT(c, "Network.getAllCookies");
+      let rel = (gr.result.cookies || []).filter((ck) => site.domain.test(ck.domain));
       const reqNames = site.requireAny || [site.require];
-      const req = rel.find((x) => reqNames.includes(x.name) && x.value);
-      if (!req) throw new Error(`no ${reqNames.join("/")} cookie (logged out?)`);
+      let req = rel.find((x) => reqNames.includes(x.name) && x.value);
+      let autoLoginReason = null;
+      if (!req && site.autoLogin && AUTO_LOGIN_ENABLED) {
+        console.log(`[harvest] ${site.name}: login cookie missing, trying SSO re-login`);
+        const r = await tryAutoLogin(c, site);
+        if (r.ok) {
+          gr = await cmdT(c, "Network.getAllCookies");
+          rel = (gr.result.cookies || []).filter((ck) => site.domain.test(ck.domain));
+          req = rel.find((x) => reqNames.includes(x.name) && x.value);
+        } else {
+          autoLoginReason = r.reason;
+        }
+      }
+      if (!req) {
+        const suffix = autoLoginReason ? ` (logged out; SSO re-login failed: ${autoLoginReason})` : " (logged out?)";
+        throw new Error(`no ${reqNames.join("/")} cookie${suffix}`);
+      }
       value = site.assemble(rel);
     }
     return { [site.file]: value };
